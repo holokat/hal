@@ -40,7 +40,7 @@ hal doesn't update itself when it's installed this way. To update, replace the f
 
 hal has been tested, but it hasn't had an independent security audit. Like any extension, it can't protect you from malware on your computer or from a passphrase that is easy to guess. Somebody who uses your computer while hal is open can use your identities, so let it lock.
 
-"Yes, always" means the website can do that thing again without asking, until you disconnect it under Sites. "Sign everything" turns off most questions, so keep it for websites you fully trust. hal still asks there about money, erasing your account, large losses from your follow list, a new address for zaps, and the first time the website reads private messages.
+"Yes, always" means the website can do that thing again without asking, until you disconnect it under Sites. "Sign everything" turns off most questions, so keep it for websites you fully trust. hal still asks there about money, erasing your account, large losses from your follow list, a new address for zaps, and the first time the website reads private messages or opens lists you keep private, like who you mute.
 
 If you find a security problem, please [report it privately](https://github.com/holokat/hal/security/advisories/new).
 

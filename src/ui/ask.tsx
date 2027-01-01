@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { describe, UNFAMILIAR } from '../rules'
+import { describe, isForSelf, UNFAMILIAR } from '../rules'
 import type { TAnswer, TAsk, TIdentity } from '../types'
 import './hal.css'
 import { glide, hostOf, Icon, Rise, Row, send, Unlock, useHal } from './shared'
@@ -12,9 +12,14 @@ function Preview({ ask }: { ask: TAsk }) {
   const { event } = ask.request
   const { lost, firstFollows, payTo } = ask
   if (!event) {
-    return ask.request.method.endsWith('decrypt') ? (
-      <p className="quote">All of them, old and new. Say yes only where you read your messages.</p>
-    ) : null
+    if (!ask.request.method.endsWith('decrypt')) return null
+    return (
+      <p className="quote">
+        {isForSelf(ask.request, ask.pubkey)
+          ? 'Who you mute, your settings and the like. This isn’t your messages. Some apps keep a wallet there too, so say yes only to a site you trust.'
+          : 'All of them, old and new. Say yes only where you read your messages.'}
+      </p>
+    )
   }
   if (lost) {
     return (
@@ -54,7 +59,7 @@ function Preview({ ask }: { ask: TAsk }) {
   }
   const address = event.tags.find(([name]) => name === 'u')?.[1]
   if (event.kind === 27235) return address ? <p className="quote">{address}</p> : null
-  const isKnown = describe(ask.request).does !== UNFAMILIAR
+  const isKnown = describe(ask.request, ask.pubkey).does !== UNFAMILIAR
   return (
     <div className="quote">
       {!isKnown && <b>{`Kind ${event.kind}`}</b>}
@@ -124,7 +129,7 @@ function Approve({ ask, who, more }: { ask: TAsk; who: TIdentity; more: number }
   return (
     <main className="ask">
       <Rise face={who.face} isLow />
-      <h1>{`Let ${hostOf(ask.origin)} ${describe(ask.request).does}?`}</h1>
+      <h1>{`Let ${hostOf(ask.origin)} ${describe(ask.request, ask.pubkey).does}?`}</h1>
       <div className="scroll">
         {isOpen ? <pre>{JSON.stringify(ask.request, null, 2)}</pre> : <Preview ask={ask} />}
       </div>
@@ -134,7 +139,7 @@ function Approve({ ask, who, more }: { ask: TAsk; who: TIdentity; more: number }
             No
           </button>
           <button className="button main" onClick={() => answer({ id: ask.id, yes: true })}>
-            {describe(ask.request).ask === 'once' && !ask.payTo ? 'Yes, always' : 'Yes'}
+            {describe(ask.request, ask.pubkey).ask === 'once' && !ask.payTo ? 'Yes, always' : 'Yes'}
           </button>
         </div>
         <div className="links">

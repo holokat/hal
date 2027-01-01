@@ -74,6 +74,18 @@ const READ: TKind = {
   did: 'Read private messages',
   ask: 'once'
 }
+// Mutes, saved notes and settings that an app keeps private are encrypted for the person's own key.
+// Nobody else can ever get those, so writing them is an everyday thing. Reading them is not: some
+// apps keep a wallet there.
+const WRITE_OWN: TKind = {
+  does: 'save something only you can read',
+  did: 'Saved something private'
+}
+const READ_OWN: TKind = {
+  does: 'open your private lists',
+  did: 'Opened your private lists',
+  ask: 'once'
+}
 const isReading = ({ method }: Pick<TRequest, 'method'>) => method.endsWith('decrypt')
 
 const valuesOf = (event: TEvent | undefined, wanted: string) =>
@@ -92,9 +104,20 @@ function passHost(event?: TEvent) {
   }
 }
 
-export function describe({ method, event }: Pick<TRequest, 'method' | 'event'>): TKind {
+/** Whether something is encrypted for the person's own key, and not for somebody else. */
+export const isForSelf = ({ peer }: Pick<TRequest, 'peer'>, pubkey?: string) =>
+  !!peer && peer === pubkey
+
+/** `pubkey` is the identity that would do it. */
+export function describe(
+  { method, event, peer }: Pick<TRequest, 'method' | 'event' | 'peer'>,
+  pubkey?: string
+): TKind {
   if (method === 'getPublicKey') return { does: 'connect', did: 'Connected' }
-  if (method !== 'signEvent') return isReading({ method }) ? READ : WRITE
+  if (method !== 'signEvent') {
+    if (isForSelf({ peer }, pubkey)) return isReading({ method }) ? READ_OWN : WRITE_OWN
+    return isReading({ method }) ? READ : WRITE
+  }
   const kind = event?.kind ?? -1
   const deleted = kind === 5 ? countDeleted(event) : 0
   if (deleted > 1) return { ...KINDS[5], does: `delete ${deleted} things you posted` }
@@ -118,9 +141,11 @@ export function describe({ method, event }: Pick<TRequest, 'method' | 'event'>):
   )
 }
 
-const ruleOf = (request: TRequest) => {
+const ruleOf = (request: TRequest, pubkey: string) => {
   const { method, event } = request
-  if (method !== 'signEvent') return isReading(request) ? 'read' : 'write'
+  if (method !== 'signEvent') {
+    return (isReading(request) ? 'read' : 'write') + (isForSelf(request, pubkey) ? ' own' : '')
+  }
   return event?.kind === 27235 ? `sign 27235 ${passHost(event)}` : `sign ${event?.kind}`
 }
 
@@ -174,10 +199,10 @@ export function remember(event: TEvent | undefined, seen: TSeen = {}, isAgreed: 
 
 /** Whether hal has to stop and ask before it does this for a connected site. */
 export function hasToAsk(site: TSite, request: TRequest, seen?: TSeen) {
-  const { ask, isGrave } = describe(request)
+  const { ask, isGrave } = describe(request, site.pubkey)
   const { lost, payTo, firstFollows } = compare(request.event, seen)
   if (isGrave || lost || payTo) return true
-  const isNew = ask === 'once' && !site.known.includes(ruleOf(request))
+  const isNew = ask === 'once' && !site.known.includes(ruleOf(request, site.pubkey))
   // Signing everything is not the same as reading everything.
   if (site.trust === 'all') return isNew && isReading(request)
   return firstFollows !== undefined || ask === 'always' || isNew
@@ -185,8 +210,9 @@ export function hasToAsk(site: TSite, request: TRequest, seen?: TSeen) {
 
 /** A yes makes an unusual thing usual on this site, unless it has to be asked every time. */
 export const learn = (site: TSite, request: TRequest) => {
-  const rule = ruleOf(request)
-  if (describe(request).ask === 'once' && !site.known.includes(rule)) site.known.push(rule)
+  const rule = ruleOf(request, site.pubkey)
+  if (describe(request, site.pubkey).ask === 'once' && !site.known.includes(rule))
+    site.known.push(rule)
 }
 
 /**

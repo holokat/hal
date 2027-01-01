@@ -346,7 +346,7 @@ async function answerPage(
     saidNo(origin)
     if (answer.block) await block(origin)
     if (await getVaultKey()) {
-      await change((book) => note(book, origin, pubkey, describe(request).does, false))
+      await change((book) => note(book, origin, pubkey, describe(request, pubkey).does, false))
     }
     throw new Refusal('You said no')
   }
@@ -423,7 +423,7 @@ async function answerPage(
       await change((book) => {
         if (book.sites[origin]) book.sites[origin].usedAt = now()
         book.seen[pubkey] = remember(request.event, book.seen[pubkey], agreed === pubkey)
-        void note(book, origin, pubkey, describe(request).did, true)
+        void note(book, origin, pubkey, describe(request, pubkey).did, true)
       })
     }
     return result

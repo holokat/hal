@@ -99,6 +99,29 @@ test('a yes is remembered, but only for what is safe to remember', () => {
   assert.ok(hasToAsk(here, { method: 'nip44.decrypt' }))
 })
 
+test('what somebody encrypts for themselves is not a private message', () => {
+  for (const version of ['nip04', 'nip44'] as const) {
+    const here = site()
+    const own = { peer: here.pubkey }
+    const other = { peer: 'b'.repeat(64) }
+    // Muting somebody: nobody else could ever read it.
+    assert.ok(!hasToAsk(here, { method: `${version}.encrypt`, ...own }))
+    assert.ok(hasToAsk(here, { method: `${version}.encrypt`, ...other }))
+    // Reading it back is asked about once, and doesn't open anybody's messages.
+    const read: TRequest = { method: `${version}.decrypt`, ...own }
+    assert.ok(hasToAsk(here, read))
+    assert.ok(hasToAsk(site({ trust: 'all' }), read))
+    learn(here, read)
+    assert.deepEqual(here.known, ['read own'])
+    assert.ok(!hasToAsk(here, read))
+    assert.ok(hasToAsk(here, { method: `${version}.decrypt`, ...other }))
+    // And a yes to messages is not a yes to this.
+    const there = site()
+    learn(there, { method: `${version}.decrypt`, ...other })
+    assert.ok(hasToAsk(there, read))
+  }
+})
+
 test('full trust still stops at money, erasing the account and reading messages', () => {
   const here = site({ trust: 'all' })
   for (const kind of [0, 1, 5, 24133, 48123]) assert.ok(!hasToAsk(here, sign(kind)))
